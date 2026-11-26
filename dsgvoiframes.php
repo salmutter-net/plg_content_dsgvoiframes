@@ -8,19 +8,34 @@
  */
 defined( '_JEXEC' ) or die;
 
+use Joomla\CMS\Event\Content\ContentPrepareEvent;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Plugin\CMSPlugin;
+use Joomla\CMS\Uri\Uri;
+use Joomla\Event\SubscriberInterface;
 use Joomla\String\StringHelper;
 
 require __DIR__ . '/tmpl/simple_html_dom.php';
 
 
-class PlgContentDsgvoiframes extends JPlugin {
+class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
 
-    public function onContentPrepare( $context, &$row, &$params, $page = 0 ) {
+    public static function getSubscribedEvents(): array
+    {
+        return [
+            'onContentPrepare' => 'onContentPrepare',
+        ];
+    }
+
+    public function onContentPrepare( ContentPrepareEvent $event ) {
         // Don't run this plugin when the content is being indexed
-        if ( $context === 'com_finder.indexer' ) {
+        if ( $event->getArgument('context') === 'com_finder.indexer' ) {
             return true;
         }
+
+        $row = $event->getArgument('subject');
+        $params = $event->getArgument('params');
+
         if ( is_object( $row ) ) {
             return $this->_parseHtml( $row->text, $params );
         }
@@ -58,7 +73,7 @@ class PlgContentDsgvoiframes extends JPlugin {
             'youtube',
             'x',
         ];
-        $iconFolder = JUri::base(false) . '/plugins/content/dsgvoiframes/tmpl/icons/';
+        $iconFolder = Uri::base(false) . '/plugins/content/dsgvoiframes/tmpl/icons/';
         $html = str_get_html( $htmlString );
         foreach ( $html->find( 'iframe' ) as $element ) {
             $iconFile = 'other.svg';

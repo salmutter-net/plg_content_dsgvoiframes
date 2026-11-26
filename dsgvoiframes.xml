@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<extension type="plugin" group="content" method="upgrade">
+<extension type="plugin" version="4.0" group="content" method="upgrade">
     <name>DSGVO iFrames</name>
     <author>Philipp Salmutter</author>
-    <creationDate>2022-04</creationDate>
+    <creationDate>2026-11</creationDate>
     <copyright>(C) 2022 salmutter.net</copyright>
     <authorEmail>philipp@salmutter.net</authorEmail>
     <authorUrl>salmutter.net</authorUrl>
-    <version>0.5.1</version>
+    <version>0.6.0</version>
     <description>Makes iframes DSGVO safe</description>
     <files>
         <filename plugin="dsgvoiframes">dsgvoiframes.php</filename>
@@ -20,4 +20,7 @@
             </fieldset>
         </fields>
     </config>
+    <updateservers>
+        <server type="extension" name="DSGVO iFrames">https://raw.githubusercontent.com/salmutter-net/plg_content_dsgvoiframes/main/update.xml</server>
+    </updateservers>
 </extension>
