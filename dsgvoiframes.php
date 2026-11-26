@@ -96,42 +96,51 @@ class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
                     <img width="60" height="auto" src="$iconPath" alt="">
                     <p>Mit dem Klick auf den folgenden Button lade ich bewusst Inhalte von der externen Website: $iframeSrcUrl.</p>
                     <p>
-                        <input type="checkbox" id="dsgvo-iframe-checkbox-$iframeSrcUrl" name="loadAlways">
-                        <label for="dsgvo-iframe-checkbox-$iframeSrcUrl">Inhalte von $iframeSrcUrl immer laden?</label>
+                        <input type="checkbox" id="dsgvo-iframe-checkbox-$random" name="loadAlways">
+                        <label for="dsgvo-iframe-checkbox-$random">Inhalte von $iframeSrcUrl immer laden?</label>
                     </p>
                     <button class="button">
                         Inhalte von $iframeSrcUrl laden
                     </button>
                 </div>
                 <script>
-                    function getCookie (name) {
-                        let value = `; \${document.cookie}`;
-                        let parts = value.split(`; \${name}=`);
-                        if (parts.length === 2) return parts.pop().split(';').shift();
-                    }
-                    document.addEventListener( 'DOMContentLoaded', function() {
-                        document.getElementById('dsgvo-iframe-container-$random').style.height = document.getElementById('dsgvo-iframe-container-$random').offsetWidth / 16 * 9 + 'px';
-                        let expiryDate = new Date();
-                        expiryDate.setFullYear(expiryDate.getFullYear() + 1);
-                        if ( getCookie('dsgvoIframe-$iframeSrcUrl') === 'true' ) {
-                            loadIframe$random();
+                    (function() {
+                        const container = document.getElementById('dsgvo-iframe-container-$random');
+                        const loadIframe = function() {
+                            const iframe = document.createElement('iframe');
+                            iframe.setAttribute('src', '$iframeSrc');
+                            iframe.style.width = '$iframeWidth';
+                            iframe.title = '$iframeTitle';
+                            container.after(iframe);
+                            container.nextElementSibling.style.height = container.offsetWidth / 16 * 9 + 'px';
+                            container.remove();
+                        };
+                        const init = function() {
+                            container.style.height = container.offsetWidth / 16 * 9 + 'px';
+                            const cookieValue = `; \${document.cookie}`.split(`; dsgvoIframe-$iframeSrcUrl=`);
+                            if ( cookieValue.length === 2 && cookieValue.pop().split(';').shift() === 'true' ) {
+                                loadIframe();
+                                return;
+                            }
+                            const checkBox = document.getElementById('dsgvo-iframe-checkbox-$random');
+                            const loadWithConsent = function() {
+                                if ( checkBox.checked ) {
+                                    document.cookie = 'dsgvoIframe-$iframeSrcUrl=true;path=/;max-age=31536000;';
+                                }
+                                loadIframe();
+                            };
+                            checkBox.addEventListener('change', loadWithConsent);
+                            container.querySelector('button').addEventListener('click', function(event) {
+                                event.preventDefault();
+                                loadWithConsent();
+                            });
+                        };
+                        if ( document.readyState === 'loading' ) {
+                            document.addEventListener('DOMContentLoaded', init);
                         } else {
-                            const checkBox = document.getElementById('dsgvo-iframe-checkbox-$iframeSrcUrl');
-                            checkBox.addEventListener('click', function() {
-                                document.cookie = "dsgvoIframe-$iframeSrcUrl=true;path=/;max-age=31536000;"
-                                loadIframe$random();
-                            } );
+                            init();
                         }
-                    } );
-                    let loadIframe$random = function() {
-                        const iframe = document.createElement('iframe');
-                        iframe.setAttribute('src', '$iframeSrc');
-                        iframe.style.width = '$iframeWidth';
-                        iframe.title = '$iframeTitle';
-                        document.getElementById('dsgvo-iframe-container-$random').after(iframe);
-                        document.getElementById('dsgvo-iframe-container-$random').nextElementSibling.style.height = document.getElementById('dsgvo-iframe-container-$random').offsetWidth / 16 * 9 + 'px';
-                        document.getElementById('dsgvo-iframe-container-$random').remove();
-                    };
+                    })();
                 </script>
                 <style>
                     #dsgvo-iframe-container-$random {
