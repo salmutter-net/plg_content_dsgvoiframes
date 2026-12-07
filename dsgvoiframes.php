@@ -12,13 +12,33 @@ use Joomla\CMS\Event\Content\ContentPrepareEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Uri\Uri;
+use Joomla\Event\EventInterface;
 use Joomla\Event\SubscriberInterface;
-use Joomla\String\StringHelper;
-
-require __DIR__ . '/tmpl/simple_html_dom.php';
-
 
 class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
+
+    /**
+     * Matches a complete <iframe ...>...</iframe> element. Quoted attribute values may contain ">".
+     */
+    private const IFRAME_PATTERN = '#<iframe\b(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>.*?</iframe\s*>#is';
+
+    private const DISABLE_TAG = '{dsgvoiframe=off}';
+
+    /**
+     * Host labels with a dedicated icon, mapped to the icon name.
+     */
+    private const ICONS = [
+        'facebook'         => 'facebook',
+        'google'           => 'google',
+        'instagram'        => 'instagram',
+        'twitter'          => 'twitter',
+        'x'                => 'x',
+        'youtube'          => 'youtube',
+        'youtube-nocookie' => 'youtube',
+        'youtu'            => 'youtube',
+    ];
+
+    private int $counter = 0;
 
     public static function getSubscribedEvents(): array
     {
@@ -27,132 +47,138 @@ class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
         ];
     }
 
-    public function onContentPrepare( ContentPrepareEvent $event ) {
-        // Don't run this plugin when the content is being indexed
-        if ( $event->getArgument('context') === 'com_finder.indexer' ) {
-            return true;
+    /**
+     * Not type-hinted to ContentPrepareEvent: that class only exists from Joomla 5.0,
+     * Joomla 4 passes a generic event with positional arguments.
+     */
+    public function onContentPrepare( EventInterface $event ): void
+    {
+        if ( $event instanceof ContentPrepareEvent ) {
+            $context = $event->getContext();
+            $row     = $event->getItem();
+        } else {
+            [ $context, $row ] = array_values( $event->getArguments() ) + [ '', null ];
         }
 
-        $row = $event->getArgument('subject');
-        $params = $event->getArgument('params');
-
-        if ( is_object( $row ) ) {
-            return $this->_parseHtml( $row->text, $params );
+        if ( $context === 'com_finder.indexer' || !is_object( $row ) || !isset( $row->text ) || !is_string( $row->text ) ) {
+            return;
         }
-        return $this->_parseHtml( $row, $params );
+
+        $app = Factory::getApplication();
+        if ( !$app->isClient( 'site' ) || $app->getDocument()?->getType() !== 'html' ) {
+            return;
+        }
+
+        if ( stripos( $row->text, self::DISABLE_TAG ) !== false ) {
+            $row->text = str_ireplace( self::DISABLE_TAG, '', $row->text );
+            return;
+        }
+
+        if ( stripos( $row->text, '<iframe' ) === false ) {
+            return;
+        }
+
+        $currentHost = self::normalizeHost( Uri::getInstance()->getHost() );
+        $iconBase    = Uri::root( true ) . '/media/plg_content_dsgvoiframes/images/icons/';
+        $replaced    = false;
+
+        $text = preg_replace_callback(
+            self::IFRAME_PATTERN,
+            function ( array $match ) use ( $currentHost, $iconBase, &$replaced ) {
+                $placeholder = $this->buildPlaceholder( $match[0], $currentHost, $iconBase );
+                if ( $placeholder === null ) {
+                    return $match[0];
+                }
+                $replaced = true;
+                return $placeholder;
+            },
+            $row->text
+        );
+
+        // preg_replace_callback returns null on backtracking errors: leave the content untouched then.
+        if ( $text === null || !$replaced ) {
+            return;
+        }
+
+        $row->text = $text;
+
+        $wa = $app->getDocument()->getWebAssetManager();
+        $wa->getRegistry()->addExtensionRegistryFile( 'plg_content_dsgvoiframes' );
+        $wa->useStyle( 'plg_content_dsgvoiframes' )->useScript( 'plg_content_dsgvoiframes' );
     }
 
-    protected function _parseHtml( &$htmlString, &$params ) {
-        /*
-         * Check for presence of {dsgvoiframe=off} which is explicits disables this
-         * bot for the item.
-         */
-        if ( StringHelper::strpos( $htmlString, '{dsgvoiframe=off}' ) !== false ) {
-            $htmlString = StringHelper::str_ireplace( '{dsgvoiframe=off}', '', $htmlString );
-            return true;
+    /**
+     * Wraps an external iframe in a consent placeholder. The original iframe markup is kept
+     * unchanged inside a <template> (which browsers don't load) and is swapped in by the JS.
+     *
+     * @return string|null  Null if the iframe needs no consent (same host, relative or non-http src).
+     */
+    private function buildPlaceholder( string $iframeHtml, string $currentHost, string $iconBase ): ?string
+    {
+        $src = self::getSrc( $iframeHtml );
+        if ( $src === '' ) {
+            return null;
         }
 
-        // Simple performance check to determine whether bot should process further.
-        if ( StringHelper::strpos( $htmlString, '<iframe' ) === false ) {
-            return true;
+        if ( str_starts_with( $src, '//' ) ) {
+            $src = 'https:' . $src;
         }
 
-        /** @var Joomla\CMS\WebAsset\WebAssetManager $wa */
-        $wa = Factory::getApplication()->getDocument()->getWebAssetManager();
-        $wa->addInlineStyle(file_get_contents( __DIR__ . '/dsgvoiframes.css' ), ['name' => 'dsgvoiframes']);
+        $scheme = strtolower( (string) parse_url( $src, PHP_URL_SCHEME ) );
+        $host   = self::normalizeHost( (string) parse_url( $src, PHP_URL_HOST ) );
 
-        /**
-         * @var $html       simple_html_dom
-         * @var $element    simple_html_dom_node
-         */
-        $availableIcons = [
-            'facebook',
-            'google',
-            'instagram',
-            'twitter',
-            'youtube',
-            'x',
-        ];
-        $iconFolder = Uri::base(false) . '/plugins/content/dsgvoiframes/tmpl/icons/';
-        $html = str_get_html( $htmlString );
-        foreach ( $html->find( 'iframe' ) as $element ) {
-            $iconFile = 'other.svg';
-            $random = uniqid('', 0);
+        if ( !in_array( $scheme, [ 'http', 'https' ], true ) || $host === '' || $host === $currentHost ) {
+            return null;
+        }
 
-            $iframeSrc = $element->src;
-            $iframeTitle = $element->title;
-            $iframeWidth = $element->width . ( strpos($element->width, '%') ? '' : 'px');
-            $iframeHeight = $element->height . ( strpos($element->height, '%') ? '' : 'px');
-            $iframeSrcUrl = str_replace( 'www.', '', parse_url( $iframeSrc, PHP_URL_HOST ) );
-            $urlCommonParts =  array_intersect( $availableIcons, explode( '.', $iframeSrcUrl ) );
-            if ( !empty($urlCommonParts) ) {
-                $urlCommonPart = array_shift($urlCommonParts);
-                $iconFile = $urlCommonPart . '.svg';
+        $icon = 'other';
+        foreach ( explode( '.', $host ) as $label ) {
+            if ( isset( self::ICONS[ $label ] ) ) {
+                $icon = self::ICONS[ $label ];
+                break;
             }
-            $iconPath = $iconFolder . $iconFile;
-
-            $replacement = <<<HTML
-                <div id="dsgvo-iframe-container-$random" class="dsgvo-iframe-container fake-iframe">
-                    <img width="60" height="auto" src="$iconPath" alt="">
-                    <p>Mit dem Klick auf den folgenden Button lade ich bewusst Inhalte von der externen Website: $iframeSrcUrl.</p>
-                    <p>
-                        <input type="checkbox" id="dsgvo-iframe-checkbox-$random" name="loadAlways">
-                        <label for="dsgvo-iframe-checkbox-$random">Inhalte von $iframeSrcUrl immer laden?</label>
-                    </p>
-                    <button class="button">
-                        Inhalte von $iframeSrcUrl laden
-                    </button>
-                </div>
-                <script>
-                    (function() {
-                        const container = document.getElementById('dsgvo-iframe-container-$random');
-                        const loadIframe = function() {
-                            const iframe = document.createElement('iframe');
-                            iframe.setAttribute('src', '$iframeSrc');
-                            iframe.style.width = '$iframeWidth';
-                            iframe.title = '$iframeTitle';
-                            container.after(iframe);
-                            container.nextElementSibling.style.height = container.offsetWidth / 16 * 9 + 'px';
-                            container.remove();
-                        };
-                        const init = function() {
-                            container.style.height = container.offsetWidth / 16 * 9 + 'px';
-                            const cookieValue = `; \${document.cookie}`.split(`; dsgvoIframe-$iframeSrcUrl=`);
-                            if ( cookieValue.length === 2 && cookieValue.pop().split(';').shift() === 'true' ) {
-                                loadIframe();
-                                return;
-                            }
-                            const checkBox = document.getElementById('dsgvo-iframe-checkbox-$random');
-                            const loadWithConsent = function() {
-                                if ( checkBox.checked ) {
-                                    document.cookie = 'dsgvoIframe-$iframeSrcUrl=true;path=/;max-age=31536000;';
-                                }
-                                loadIframe();
-                            };
-                            checkBox.addEventListener('change', loadWithConsent);
-                            container.querySelector('button').addEventListener('click', function(event) {
-                                event.preventDefault();
-                                loadWithConsent();
-                            });
-                        };
-                        if ( document.readyState === 'loading' ) {
-                            document.addEventListener('DOMContentLoaded', init);
-                        } else {
-                            init();
-                        }
-                    })();
-                </script>
-                <style>
-                    #dsgvo-iframe-container-$random {
-                        width: $iframeWidth;
-                    }
-                </style>
-            HTML;
-
-            $element->outertext = $replacement;
-
         }
-        $htmlString = $html;
-        return true;
+
+        $id      = 'dsgvo-iframe-' . ++$this->counter;
+        $hostEsc = htmlspecialchars( $host, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+        $iconEsc = htmlspecialchars( $iconBase . $icon . '.svg', ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+        return <<<HTML
+            <div class="dsgvo-iframe" data-dsgvo-host="$hostEsc">
+                <img class="dsgvo-iframe-icon" src="$iconEsc" width="60" height="60" alt="">
+                <p>Mit dem Klick auf den folgenden Button lade ich bewusst Inhalte von der externen Website: $hostEsc.</p>
+                <p>
+                    <input type="checkbox" class="dsgvo-iframe-remember" id="$id-remember">
+                    <label for="$id-remember">Inhalte von $hostEsc immer laden?</label>
+                </p>
+                <button type="button" class="button dsgvo-iframe-load">Inhalte von $hostEsc laden</button>
+                <template>$iframeHtml</template>
+            </div>
+            HTML;
+    }
+
+    /**
+     * Returns the decoded src attribute of the first iframe in the given markup.
+     */
+    private static function getSrc( string $iframeHtml ): string
+    {
+        $dom = new DOMDocument();
+        $dom->loadHTML(
+            '<?xml encoding="UTF-8"?><html><body>' . $iframeHtml . '</body></html>',
+            LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET
+        );
+        $iframe = $dom->getElementsByTagName( 'iframe' )->item( 0 );
+
+        return $iframe instanceof DOMElement ? trim( $iframe->getAttribute( 'src' ) ) : '';
+    }
+
+    /**
+     * Lowercases the host and strips a leading "www.". Also used as the consent cookie key,
+     * so this must stay compatible with cookies set by earlier versions.
+     */
+    private static function normalizeHost( string $host ): string
+    {
+        $host = strtolower( $host );
+        return str_starts_with( $host, 'www.' ) ? substr( $host, 4 ) : $host;
     }
 }

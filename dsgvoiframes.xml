@@ -2,18 +2,22 @@
 <extension type="plugin" version="4.0" group="content" method="upgrade">
     <name>DSGVO iFrames</name>
     <author>Philipp Salmutter</author>
-    <creationDate>2026-11</creationDate>
+    <creationDate>2026-12</creationDate>
     <copyright>(C) 2022 salmutter.net</copyright>
     <authorEmail>philipp@salmutter.net</authorEmail>
     <authorUrl>salmutter.net</authorUrl>
-    <version>0.6.1</version>
+    <version>0.7.0</version>
     <description>Makes iframes DSGVO safe</description>
     <files>
         <filename plugin="dsgvoiframes">dsgvoiframes.php</filename>
-        <filename>dsgvoiframes.css</filename>
         <filename>index.html</filename>
-        <folder>tmpl</folder>
     </files>
+    <media folder="media" destination="plg_content_dsgvoiframes">
+        <filename>joomla.asset.json</filename>
+        <folder>css</folder>
+        <folder>images</folder>
+        <folder>js</folder>
+    </media>
     <config>
         <fields name="params">
             <fieldset name="basic">

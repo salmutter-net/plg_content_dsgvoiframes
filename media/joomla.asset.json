@@ -1,0 +1,24 @@
+{
+    "$schema": "https://developer.joomla.org/schemas/json-schema/web_assets.json",
+    "name": "plg_content_dsgvoiframes",
+    "version": "0.7.0",
+    "description": "DSGVO iFrames assets",
+    "license": "GPL-3.0-or-later",
+    "assets": [
+        {
+            "name": "plg_content_dsgvoiframes",
+            "type": "style",
+            "uri": "plg_content_dsgvoiframes/dsgvoiframes.css",
+            "version": "auto"
+        },
+        {
+            "name": "plg_content_dsgvoiframes",
+            "type": "script",
+            "uri": "plg_content_dsgvoiframes/dsgvoiframes.js",
+            "version": "auto",
+            "attributes": {
+                "defer": true
+            }
+        }
+    ]
+}
