@@ -1,5 +1,5 @@
 /**
- * DSGVO iFrames – consent placeholder
+ * DSGVO iFrames – consent placeholder, withdrawal link and consent list
  *
  * The defaults derive all colours from the surrounding text colour (currentColor),
  * so the placeholder fits light and dark templates without configuration.
@@ -88,7 +88,7 @@
     cursor: pointer;
 }
 
-.dsgvo-iframe .dsgvo-iframe-load {
+:is(.dsgvo-iframe, .dsgvo-iframe-consents) .dsgvo-iframe-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -108,27 +108,141 @@
     transition: background-color .15s ease, transform .1s ease;
 }
 
-.dsgvo-iframe .dsgvo-iframe-load:hover {
+:is(.dsgvo-iframe, .dsgvo-iframe-consents) .dsgvo-iframe-button:hover {
     background: var(--dsgvo-iframe-button-bg-hover, #e3e3e3);
 }
 
-.dsgvo-iframe .dsgvo-iframe-load:active {
+:is(.dsgvo-iframe, .dsgvo-iframe-consents) .dsgvo-iframe-button:active {
     transform: translateY(1px);
 }
 
-.dsgvo-iframe .dsgvo-iframe-load:focus-visible,
+:is(.dsgvo-iframe, .dsgvo-iframe-consents) .dsgvo-iframe-button:focus-visible,
 .dsgvo-iframe input[type="checkbox"]:focus-visible {
     outline: 2px solid var(--dsgvo-iframe-focus, currentColor);
     outline-offset: 2px;
 }
 
+/* Privacy policy link (setting "Privacy policy") */
+.dsgvo-iframe .dsgvo-iframe-privacy {
+    font-size: .85em;
+}
+
+.dsgvo-iframe .dsgvo-iframe-privacy a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+/* Line below an iframe loaded by remembered consent (setting "Withdrawal link below iframes") */
+.dsgvo-iframe-revoke {
+    margin: .375rem 0 0;
+    font-size: .8125em;
+}
+
+.dsgvo-iframe-revoke--center {
+    text-align: center;
+}
+
+.dsgvo-iframe-revoke .dsgvo-iframe-revoke-button {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.dsgvo-iframe-revoke .dsgvo-iframe-revoke-button:focus-visible {
+    outline: 2px solid var(--dsgvo-iframe-focus, currentColor);
+    outline-offset: 2px;
+}
+
+/* Consent list ({dsgvoiframe=consents}) */
+.dsgvo-iframe-consents {
+    box-sizing: border-box;
+    max-width: 40rem;
+    margin-block: 1rem;
+    padding: 1rem 1.25rem;
+    border: var(--dsgvo-iframe-border, 1px solid #d9d9d9);
+    border-radius: var(--dsgvo-iframe-radius, .5rem);
+    background: var(--dsgvo-iframe-bg, #f2f2f2);
+    color: var(--dsgvo-iframe-color, currentColor);
+    line-height: 1.45;
+}
+
+.dsgvo-iframe-consents:focus {
+    outline: none;
+}
+
+.dsgvo-iframe-consents p {
+    margin: 0;
+}
+
+.dsgvo-iframe-consents .dsgvo-iframe-consents-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dsgvo-iframe-consents .dsgvo-iframe-consents-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem 1rem;
+    margin: 0;
+    padding: .625rem 0;
+    border-bottom: var(--dsgvo-iframe-border, 1px solid #d9d9d9);
+}
+
+.dsgvo-iframe-consents .dsgvo-iframe-consents-list li:first-child {
+    padding-top: 0;
+}
+
+.dsgvo-iframe-consents-host {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.dsgvo-iframe-consents-date {
+    margin-inline-end: auto;
+    font-size: .875em;
+}
+
+.dsgvo-iframe-consents .dsgvo-iframe-button {
+    margin: 0;
+}
+
+.dsgvo-iframe-consents .dsgvo-iframe-consents-revoke-all {
+    margin-top: .75rem;
+}
+
+.dsgvo-iframe-consents .dsgvo-iframe-consents-status {
+    margin-top: .75rem;
+    font-weight: 600;
+}
+
+.dsgvo-iframe-consents .dsgvo-iframe-consents-status:empty {
+    display: none;
+}
+
+.dsgvo-iframe-consents .dsgvo-iframe-consents-note {
+    margin-top: .75rem;
+    font-size: .8125em;
+}
+
 /* Tint relative to the template's text colour where supported (adapts to dark templates). */
 @supports (background: color-mix(in srgb, red 50%, transparent)) {
-    .dsgvo-iframe {
+    .dsgvo-iframe,
+    .dsgvo-iframe-consents {
         border: var(--dsgvo-iframe-border, 1px solid color-mix(in srgb, currentColor 18%, transparent));
         background: var(--dsgvo-iframe-bg, color-mix(in srgb, currentColor 6%, transparent));
     }
-    .dsgvo-iframe .dsgvo-iframe-load:hover {
+    .dsgvo-iframe-consents .dsgvo-iframe-consents-list li {
+        border-bottom: var(--dsgvo-iframe-border, 1px solid color-mix(in srgb, currentColor 18%, transparent));
+    }
+    :is(.dsgvo-iframe, .dsgvo-iframe-consents) .dsgvo-iframe-button:hover {
         background: var(--dsgvo-iframe-button-bg-hover, color-mix(in srgb, currentColor 10%, transparent));
     }
 }
@@ -147,17 +261,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .dsgvo-iframe .dsgvo-iframe-load {
+    :is(.dsgvo-iframe, .dsgvo-iframe-consents) .dsgvo-iframe-button {
         transition: none;
     }
-    .dsgvo-iframe .dsgvo-iframe-load:active {
+    :is(.dsgvo-iframe, .dsgvo-iframe-consents) .dsgvo-iframe-button:active {
         transform: none;
     }
 }
 
 @media (forced-colors: active) {
     .dsgvo-iframe,
-    .dsgvo-iframe .dsgvo-iframe-load {
+    .dsgvo-iframe-consents,
+    :is(.dsgvo-iframe, .dsgvo-iframe-consents) .dsgvo-iframe-button {
         border-color: CanvasText;
     }
 }
@@ -168,7 +283,9 @@
         background: none;
     }
     .dsgvo-iframe p:has(> input[type="checkbox"]),
-    .dsgvo-iframe .dsgvo-iframe-load {
+    .dsgvo-iframe .dsgvo-iframe-load,
+    .dsgvo-iframe-revoke,
+    .dsgvo-iframe-consents {
         display: none;
     }
 }

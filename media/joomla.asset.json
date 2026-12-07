@@ -1,7 +1,7 @@
 {
     "$schema": "https://developer.joomla.org/schemas/json-schema/web_assets.json",
     "name": "plg_content_dsgvoiframes",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "description": "DSGVO iFrames assets",
     "license": "GPL-3.0-or-later",
     "assets": [
@@ -18,7 +18,10 @@
             "version": "auto",
             "attributes": {
                 "defer": true
-            }
+            },
+            "dependencies": [
+                "core"
+            ]
         }
     ]
 }

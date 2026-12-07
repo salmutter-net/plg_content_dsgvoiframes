@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <extension type="plugin" version="4.0" group="content" method="upgrade">
-    <name>DSGVO iFrames</name>
+    <name>PLG_CONTENT_DSGVOIFRAMES</name>
     <author>Philipp Salmutter</author>
     <creationDate>2026-12</creationDate>
     <copyright>(C) 2022 salmutter.net</copyright>
     <authorEmail>philipp@salmutter.net</authorEmail>
     <authorUrl>salmutter.net</authorUrl>
-    <version>0.7.0</version>
-    <description>Makes iframes DSGVO safe</description>
+    <version>0.8.0</version>
+    <description>PLG_CONTENT_DSGVOIFRAMES_XML_DESCRIPTION</description>
     <files>
         <filename plugin="dsgvoiframes">dsgvoiframes.php</filename>
         <filename>index.html</filename>
+        <folder>language</folder>
     </files>
     <media folder="media" destination="plg_content_dsgvoiframes">
         <filename>joomla.asset.json</filename>
@@ -21,6 +22,35 @@
     <config>
         <fields name="params">
             <fieldset name="basic">
+                <field
+                    name="privacy_menuitem"
+                    type="menuitem"
+                    label="PLG_CONTENT_DSGVOIFRAMES_FIELD_PRIVACY_MENUITEM_LABEL"
+                    description="PLG_CONTENT_DSGVOIFRAMES_FIELD_PRIVACY_MENUITEM_DESC"
+                    default=""
+                    filter="integer"
+                    >
+                    <option value="">PLG_CONTENT_DSGVOIFRAMES_FIELD_PRIVACY_MENUITEM_NONE</option>
+                </field>
+                <field
+                    name="show_revoke_link"
+                    type="radio"
+                    layout="joomla.form.field.radio.switcher"
+                    label="PLG_CONTENT_DSGVOIFRAMES_FIELD_SHOW_REVOKE_LINK_LABEL"
+                    description="PLG_CONTENT_DSGVOIFRAMES_FIELD_SHOW_REVOKE_LINK_DESC"
+                    default="0"
+                    filter="integer"
+                    >
+                    <option value="0">JNO</option>
+                    <option value="1">JYES</option>
+                </field>
+            </fieldset>
+            <fieldset name="documentation" label="PLG_CONTENT_DSGVOIFRAMES_FIELDSET_DOCUMENTATION">
+                <field name="doc_how" type="note" label="PLG_CONTENT_DSGVOIFRAMES_DOC_HOW_LABEL" description="PLG_CONTENT_DSGVOIFRAMES_DOC_HOW_DESC"/>
+                <field name="doc_editors" type="note" label="PLG_CONTENT_DSGVOIFRAMES_DOC_EDITORS_LABEL" description="PLG_CONTENT_DSGVOIFRAMES_DOC_EDITORS_DESC"/>
+                <field name="doc_withdrawal" type="note" label="PLG_CONTENT_DSGVOIFRAMES_DOC_WITHDRAWAL_LABEL" description="PLG_CONTENT_DSGVOIFRAMES_DOC_WITHDRAWAL_DESC"/>
+                <field name="doc_styling" type="note" label="PLG_CONTENT_DSGVOIFRAMES_DOC_STYLING_LABEL" description="PLG_CONTENT_DSGVOIFRAMES_DOC_STYLING_DESC"/>
+                <field name="doc_developers" type="note" label="PLG_CONTENT_DSGVOIFRAMES_DOC_DEVELOPERS_LABEL" description="PLG_CONTENT_DSGVOIFRAMES_DOC_DEVELOPERS_DESC"/>
             </fieldset>
         </fields>
     </config>

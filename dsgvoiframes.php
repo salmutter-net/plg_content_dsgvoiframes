@@ -10,7 +10,9 @@ defined( '_JEXEC' ) or die;
 
 use Joomla\CMS\Event\Content\ContentPrepareEvent;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\CMSPlugin;
+use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Joomla\Event\EventInterface;
 use Joomla\Event\SubscriberInterface;
@@ -23,6 +25,30 @@ class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
     private const IFRAME_PATTERN = '#<iframe\b(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>.*?</iframe\s*>#is';
 
     private const DISABLE_TAG = '{dsgvoiframe=off}';
+
+    private const CONSENTS_TAG = '{dsgvoiframe=consents}';
+
+    /**
+     * The consents tag, including a paragraph the editor wrapped around it (a <div> must not end up inside a <p>).
+     */
+    private const CONSENTS_PATTERN = '#<p\b[^>]*>\s*\{dsgvoiframe=consents\}\s*</p>|\{dsgvoiframe=consents\}#i';
+
+    /**
+     * Language strings used by media/js/dsgvoiframes.js (without the PLG_CONTENT_DSGVOIFRAMES_ prefix).
+     */
+    private const JS_STRINGS = [
+        'REVOKE_NOTICE',
+        'REVOKE',
+        'CONSENTS_LIST_LABEL',
+        'CONSENTS_EMPTY',
+        'CONSENTS_SINCE',
+        'CONSENTS_DATE_UNKNOWN',
+        'CONSENTS_REVOKE_HOST',
+        'CONSENTS_REVOKE_ALL',
+        'CONSENTS_REVOKED',
+        'CONSENTS_REVOKED_ALL',
+        'CONSENTS_NOTE',
+    ];
 
     /**
      * Host labels with a dedicated icon, mapped to the icon name.
@@ -38,7 +64,14 @@ class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
         'youtu'            => 'youtube',
     ];
 
+    /**
+     * @var boolean
+     */
+    protected $autoloadLanguage = true;
+
     private int $counter = 0;
+
+    private ?string $privacyUrl = null;
 
     public static function getSubscribedEvents(): array
     {
@@ -60,7 +93,13 @@ class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
             [ $context, $row ] = array_values( $event->getArguments() ) + [ '', null ];
         }
 
-        if ( $context === 'com_finder.indexer' || !is_object( $row ) || !isset( $row->text ) || !is_string( $row->text ) ) {
+        if ( !is_object( $row ) || !isset( $row->text ) || !is_string( $row->text ) ) {
+            return;
+        }
+
+        // Keep the shortcodes out of the search index.
+        if ( $context === 'com_finder.indexer' ) {
+            $row->text = str_ireplace( [ self::DISABLE_TAG, self::CONSENTS_TAG ], '', $row->text );
             return;
         }
 
@@ -69,15 +108,29 @@ class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
             return;
         }
 
+        $useAssets = false;
+
+        if ( stripos( $row->text, self::CONSENTS_TAG ) !== false ) {
+            $row->text = preg_replace_callback( self::CONSENTS_PATTERN, fn () => $this->buildConsentManager(), $row->text ) ?? $row->text;
+            $useAssets = true;
+        }
+
         if ( stripos( $row->text, self::DISABLE_TAG ) !== false ) {
             $row->text = str_ireplace( self::DISABLE_TAG, '', $row->text );
-            return;
+        } elseif ( stripos( $row->text, '<iframe' ) !== false ) {
+            $useAssets = $this->replaceIframes( $row ) || $useAssets;
         }
 
-        if ( stripos( $row->text, '<iframe' ) === false ) {
-            return;
+        if ( $useAssets ) {
+            $this->useAssets();
         }
+    }
 
+    /**
+     * @return boolean  Whether at least one iframe was replaced.
+     */
+    private function replaceIframes( object $row ): bool
+    {
         $currentHost = self::normalizeHost( Uri::getInstance()->getHost() );
         $iconBase    = Uri::root( true ) . '/media/plg_content_dsgvoiframes/images/icons/';
         $replaced    = false;
@@ -97,14 +150,22 @@ class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
 
         // preg_replace_callback returns null on backtracking errors: leave the content untouched then.
         if ( $text === null || !$replaced ) {
-            return;
+            return false;
         }
 
         $row->text = $text;
+        return true;
+    }
 
-        $wa = $app->getDocument()->getWebAssetManager();
+    private function useAssets(): void
+    {
+        $wa = Factory::getApplication()->getDocument()->getWebAssetManager();
         $wa->getRegistry()->addExtensionRegistryFile( 'plg_content_dsgvoiframes' );
         $wa->useStyle( 'plg_content_dsgvoiframes' )->useScript( 'plg_content_dsgvoiframes' );
+
+        foreach ( self::JS_STRINGS as $key ) {
+            Text::script( 'PLG_CONTENT_DSGVOIFRAMES_' . $key );
+        }
     }
 
     /**
@@ -139,22 +200,60 @@ class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
             }
         }
 
-        $id      = 'dsgvo-iframe-' . ++$this->counter;
-        $hostEsc = htmlspecialchars( $host, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-        $iconEsc = htmlspecialchars( $iconBase . $icon . '.svg', ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+        $id       = 'dsgvo-iframe-' . ++$this->counter;
+        $hostEsc  = self::escape( $host );
+        $iconEsc  = self::escape( $iconBase . $icon . '.svg' );
+        $revoke   = $this->params->get( 'show_revoke_link', 0 ) ? ' data-dsgvo-revoke' : '';
+        $text     = Text::sprintf( 'PLG_CONTENT_DSGVOIFRAMES_PLACEHOLDER_TEXT', $hostEsc );
+        $remember = Text::sprintf( 'PLG_CONTENT_DSGVOIFRAMES_REMEMBER', $hostEsc );
+        $load     = Text::sprintf( 'PLG_CONTENT_DSGVOIFRAMES_LOAD', $hostEsc );
+
+        $privacyUrl = $this->getPrivacyUrl();
+        $privacy    = $privacyUrl === ''
+            ? ''
+            : '<p class="dsgvo-iframe-privacy">' . Text::sprintf( 'PLG_CONTENT_DSGVOIFRAMES_PRIVACY', self::escape( $privacyUrl ) ) . '</p>';
 
         return <<<HTML
-            <div class="dsgvo-iframe" data-dsgvo-host="$hostEsc">
+            <div class="dsgvo-iframe" data-dsgvo-host="$hostEsc"$revoke>
                 <img class="dsgvo-iframe-icon" src="$iconEsc" width="60" height="60" alt="">
-                <p>Mit dem Klick auf den folgenden Button lade ich bewusst Inhalte von der externen Website: $hostEsc.</p>
+                <p>$text</p>
                 <p>
                     <input type="checkbox" class="dsgvo-iframe-remember" id="$id-remember">
-                    <label for="$id-remember">Inhalte von $hostEsc immer laden?</label>
+                    <label for="$id-remember">$remember</label>
                 </p>
-                <button type="button" class="dsgvo-iframe-load">Inhalte von $hostEsc laden</button>
+                <button type="button" class="dsgvo-iframe-button dsgvo-iframe-load">$load</button>
+                $privacy
                 <template>$iframeHtml</template>
             </div>
             HTML;
+    }
+
+    /**
+     * Container for the consent list, rendered client-side by the JS: consents live in the
+     * visitor's cookies, a server-side rendering would be wrong behind page caches.
+     */
+    private function buildConsentManager(): string
+    {
+        $noscript = Text::_( 'PLG_CONTENT_DSGVOIFRAMES_CONSENTS_NOSCRIPT' );
+
+        return <<<HTML
+            <div class="dsgvo-iframe-consents" data-dsgvo-consents>
+                <noscript><p>$noscript</p></noscript>
+            </div>
+            HTML;
+    }
+
+    /**
+     * URL of the privacy policy menu item from the plugin settings, '' if none is set.
+     */
+    private function getPrivacyUrl(): string
+    {
+        if ( $this->privacyUrl === null ) {
+            $itemId           = (int) $this->params->get( 'privacy_menuitem', 0 );
+            $this->privacyUrl = $itemId > 0 ? Route::_( 'index.php?Itemid=' . $itemId ) : '';
+        }
+
+        return $this->privacyUrl;
     }
 
     /**
@@ -180,5 +279,10 @@ class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
     {
         $host = strtolower( $host );
         return str_starts_with( $host, 'www.' ) ? substr( $host, 4 ) : $host;
+    }
+
+    private static function escape( string $value ): string
+    {
+        return htmlspecialchars( $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
     }
 }
