@@ -1,26 +1,174 @@
+/**
+ * DSGVO iFrames – consent placeholder
+ *
+ * The defaults derive all colours from the surrounding text colour (currentColor),
+ * so the placeholder fits light and dark templates without configuration.
+ * Templates can adjust it by setting these custom properties anywhere up the tree
+ * (:root, body, a wrapper), e.g. in user.css:
+ *
+ *   :root {
+ *       --dsgvo-iframe-bg: #f5f5f5;
+ *       --dsgvo-iframe-radius: 0;
+ *       --dsgvo-iframe-button-bg: var(--cassiopeia-color-primary);
+ *       --dsgvo-iframe-button-color: #fff;
+ *       --dsgvo-iframe-button-border: var(--cassiopeia-color-primary);
+ *       --dsgvo-iframe-icon-filter: invert(1);  // for dark templates
+ *   }
+ *
+ * Available: --dsgvo-iframe-{color, bg, border, radius, padding, gap, font-size,
+ * text-max-width, icon-size, icon-filter, button-bg, button-bg-hover, button-color,
+ * button-border, button-radius, focus}
+ */
 .dsgvo-iframe {
+    container-type: inline-size;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    box-sizing: border-box;
+    gap: var(--dsgvo-iframe-gap, .75rem);
     width: 100%;
     max-width: 100%;
     aspect-ratio: 16 / 9;
-    margin: auto;
-    padding: 1rem;
+    margin-inline: auto;
+    padding: var(--dsgvo-iframe-padding, clamp(1rem, 4%, 2rem));
+    border: var(--dsgvo-iframe-border, 1px solid #d9d9d9);
+    border-radius: var(--dsgvo-iframe-radius, .5rem);
+    background: var(--dsgvo-iframe-bg, #f2f2f2);
+    color: var(--dsgvo-iframe-color, currentColor);
+    font-size: var(--dsgvo-iframe-font-size, .9375em);
+    line-height: 1.45;
     text-align: center;
-    background-color: #efefef;
+    overflow-wrap: anywhere;
 }
-.dsgvo-iframe-icon {
-    width: 60px;
+
+.dsgvo-iframe *,
+.dsgvo-iframe *::before,
+.dsgvo-iframe *::after {
+    box-sizing: inherit;
+}
+
+.dsgvo-iframe .dsgvo-iframe-icon {
+    display: block;
+    flex: none;
+    width: var(--dsgvo-iframe-icon-size, clamp(2rem, 10cqi, 3.5rem));
     height: auto;
+    margin: 0;
+    filter: var(--dsgvo-iframe-icon-filter, none);
 }
+
 .dsgvo-iframe p {
-    font-size: .875rem;
-    margin-top: 1em;
+    max-width: var(--dsgvo-iframe-text-max-width, 42ch);
+    margin: 0;
+    font-size: 1em;
+    line-height: inherit;
 }
-.dsgvo-iframe button {
-    margin-top: 1rem;
+
+/* "Always load" checkbox row */
+.dsgvo-iframe p:has(> input[type="checkbox"]) {
+    display: inline-flex;
+    align-items: center;
+    gap: .5em;
+    font-size: .9em;
+    text-align: start;
+}
+
+.dsgvo-iframe input[type="checkbox"] {
+    flex: none;
+    width: 1.125em;
+    height: 1.125em;
+    margin: 0;
+    accent-color: var(--dsgvo-iframe-focus, currentColor);
     cursor: pointer;
+}
+
+.dsgvo-iframe label {
+    margin: 0;
+    font: inherit;
+    cursor: pointer;
+}
+
+.dsgvo-iframe .dsgvo-iframe-load {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem; /* comfortable touch target */
+    max-width: 100%;
+    margin: .25rem 0 0;
+    padding: .5em 1.25em;
+    border: 1px solid var(--dsgvo-iframe-button-border, currentColor);
+    border-radius: var(--dsgvo-iframe-button-radius, .375rem);
+    background: var(--dsgvo-iframe-button-bg, transparent);
+    color: var(--dsgvo-iframe-button-color, currentColor);
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color .15s ease, transform .1s ease;
+}
+
+.dsgvo-iframe .dsgvo-iframe-load:hover {
+    background: var(--dsgvo-iframe-button-bg-hover, #e3e3e3);
+}
+
+.dsgvo-iframe .dsgvo-iframe-load:active {
+    transform: translateY(1px);
+}
+
+.dsgvo-iframe .dsgvo-iframe-load:focus-visible,
+.dsgvo-iframe input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--dsgvo-iframe-focus, currentColor);
+    outline-offset: 2px;
+}
+
+/* Tint relative to the template's text colour where supported (adapts to dark templates). */
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+    .dsgvo-iframe {
+        border: var(--dsgvo-iframe-border, 1px solid color-mix(in srgb, currentColor 18%, transparent));
+        background: var(--dsgvo-iframe-bg, color-mix(in srgb, currentColor 6%, transparent));
+    }
+    .dsgvo-iframe .dsgvo-iframe-load:hover {
+        background: var(--dsgvo-iframe-button-bg-hover, color-mix(in srgb, currentColor 10%, transparent));
+    }
+}
+
+/* Small placeholders (narrow columns, sidebars, phones): drop the icon, tighten spacing. */
+@container (max-width: 22rem) {
+    .dsgvo-iframe .dsgvo-iframe-icon {
+        display: none;
+    }
+    .dsgvo-iframe p {
+        font-size: .9em;
+    }
+    .dsgvo-iframe .dsgvo-iframe-load {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dsgvo-iframe .dsgvo-iframe-load {
+        transition: none;
+    }
+    .dsgvo-iframe .dsgvo-iframe-load:active {
+        transform: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .dsgvo-iframe,
+    .dsgvo-iframe .dsgvo-iframe-load {
+        border-color: CanvasText;
+    }
+}
+
+@media print {
+    .dsgvo-iframe {
+        aspect-ratio: auto;
+        background: none;
+    }
+    .dsgvo-iframe p:has(> input[type="checkbox"]),
+    .dsgvo-iframe .dsgvo-iframe-load {
+        display: none;
+    }
 }

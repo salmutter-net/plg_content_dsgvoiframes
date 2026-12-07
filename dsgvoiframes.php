@@ -151,7 +151,7 @@ class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
                     <input type="checkbox" class="dsgvo-iframe-remember" id="$id-remember">
                     <label for="$id-remember">Inhalte von $hostEsc immer laden?</label>
                 </p>
-                <button type="button" class="button dsgvo-iframe-load">Inhalte von $hostEsc laden</button>
+                <button type="button" class="dsgvo-iframe-load">Inhalte von $hostEsc laden</button>
                 <template>$iframeHtml</template>
             </div>
             HTML;
