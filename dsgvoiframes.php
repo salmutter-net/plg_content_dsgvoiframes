@@ -10,6 +10,8 @@ defined( '_JEXEC' ) or die;
 
 use Joomla\CMS\Event\Content\ContentPrepareEvent;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Associations;
+use Joomla\CMS\Language\Multilanguage;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Router\Route;
@@ -249,7 +251,13 @@ class PlgContentDsgvoiframes extends CMSPlugin implements SubscriberInterface {
     private function getPrivacyUrl(): string
     {
         if ( $this->privacyUrl === null ) {
-            $itemId           = (int) $this->params->get( 'privacy_menuitem', 0 );
+            $itemId = (int) $this->params->get( 'privacy_menuitem', 0 );
+            // multilingual site: the menu item associated with the current language, if there is one
+            if ( $itemId > 0 && Multilanguage::isEnabled() && Associations::isEnabled() ) {
+                $associations = \Joomla\Component\Menus\Administrator\Helper\MenusHelper::getAssociations( $itemId );
+                $language     = Factory::getApplication()->getLanguage()->getTag();
+                $itemId       = (int) ( $associations[ $language ] ?? $itemId );
+            }
             $this->privacyUrl = $itemId > 0 ? Route::_( 'index.php?Itemid=' . $itemId ) : '';
         }
 
